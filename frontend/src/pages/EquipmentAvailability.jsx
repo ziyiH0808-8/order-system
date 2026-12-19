@@ -12,14 +12,23 @@ import './rental.css';
 let bookingInFlight = false;
 let bookingNeedsReview = false;
 
+const firstHour = Number(openingTime.split(':')[0]);
+const lastHour = Number(closingTime.split(':')[0]);
+const rentalHours = Array.from(
+  { length: lastHour - firstHour + 1 },
+  (_, index) => `${String(firstHour + index).padStart(2, '0')}:00`,
+).filter(time => time >= openingTime && time <= closingTime);
+
 function PeriodEndpoint({ name, label, invalid }) {
   return (
     <fieldset className="rental-period-endpoint" aria-describedby={invalid ? 'rental-period-error' : undefined}>
       <legend>{label}時間</legend>
       <div>
         <input type="date" name={`${name}_date`} aria-label={`${label}日期`} required />
-        <input type="time" name={`${name}_time`} aria-label={`${label}時間`}
-          min={openingTime} max={closingTime} step={60} required />
+        <select name={`${name}_time`} aria-label={`${label}時間`} defaultValue="" required>
+          <option value="" disabled>選擇整點</option>
+          {rentalHours.map(time => <option key={time} value={time}>{time}</option>)}
+        </select>
       </div>
     </fieldset>
   );
@@ -74,8 +83,8 @@ export default function EquipmentAvailability({ equipmentId }) {
     // 兩個日期都要檢查，因為門市週一公休。
     // 只要取件或歸還有一端選到週一，就先請使用者改日期。
     if (!startDate || !endDate || !startTime || !endTime) return null;
-    if ([startTime, endTime].some(time => time < openingTime || time > closingTime)) {
-      throw new Error(`請選擇門市營業時間內的時間。${storeHours}。`);
+    if (!rentalHours.includes(startTime) || !rentalHours.includes(endTime)) {
+      throw new Error(`請選擇門市營業時間內的整點。${storeHours}。`);
     }
     // 資料填齊後，比對取件和歸還時間是否在營業範圍內。
     // 時段可以跨日，這裡檢查的是兩端能不能在營業時間交接器材。
@@ -162,7 +171,7 @@ export default function EquipmentAvailability({ equipmentId }) {
   return (
     <section className="rental-panel equipment-availability" aria-labelledby="equipment-availability-heading">
       <h2 id="equipment-availability-heading">預約租借</h2>
-      <p className="rental-help">取件及歸還時間以台灣時間為準。{storeHours}，最少租借 1 小時，未滿整小時的部分進位計費。</p>
+      <p className="rental-help">取件及歸還時間以台灣時間為準。{storeHours}，只接受整點，最少租借 1 小時。</p>
 
       <form className="rental-period-form" onSubmit={event => event.preventDefault()} onChange={updatePeriod}>
         <fieldset className="rental-fieldset" disabled={locked}>
